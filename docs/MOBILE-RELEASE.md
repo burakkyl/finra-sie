@@ -1,5 +1,12 @@
 # Mobile builds and store-readiness checklist
 
+> **Google Play closed testing (12 testers / 14 days).** A personal Play Console account created
+> after 2023-11-13 cannot publish to production until a closed test keeps at least 12 testers opted
+> in continuously for 14 days. See [`PLAY-CLOSED-TESTING.md`](PLAY-CLOSED-TESTING.md) for the full
+> plan (organization conversion, tester recruitment, 14-day operations, production-access answers),
+> and [`TESTER-KIT-TR.md`](TESTER-KIT-TR.md) for the Turkish tester messages. Internal testing does
+> not count toward the requirement; only the closed track does.
+
 SIE Prep is a Capacitor 8 app targeting Android and iOS. The shared React app remains usable on the web; local demo membership is web-only. A native install never treats a local browser flag as a purchase: mobile Plus access comes only from the configured RevenueCat entitlement backed by Apple App Store or Google Play billing.
 
 > A successful CI build is not a store submission and cannot guarantee review or acceptance. Store accounts, signing, product configuration, public legal/support URLs, privacy disclosures, device testing, and the stores' review decisions remain separate release requirements.

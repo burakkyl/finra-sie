@@ -1,0 +1,4 @@
+name,google_account,android_device,davet_tarihi,optin_tarihi,aktif_mi,geri_bildirim,notlar
+# Örnek satırlar (sil): 15-18 kişi hedefle, 12 kişilik tamponu koru.
+# Ornek Kisi 1,ornek1@gmail.com,Samsung A52,2026-11-23,2026-11-23,evet,"Deneme sınavı süre bitince cevaplar kayboluyor",build 2'de düzeltildi
+# Ornek Kisi 2,ornek2@gmail.com,Xiaomi Redmi Note 12,2026-11-23,,hayir,,hatırlatma gönderildi

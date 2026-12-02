@@ -19,6 +19,8 @@ SIE Prep is a Capacitor 8 app targeting Android and iOS. The shared React app re
 - `sie-prep-android-aab-<commit>` — signed only when all Android signing secrets are configured; otherwise unsigned and intended for CI/testing, not direct Play upload.
 - `sie-prep-ios-unsigned-xcarchive-<commit>` — compiled but not signed or exported as an `.ipa`; it must be opened/re-archived with valid Apple signing/provisioning settings before distribution.
 
+`.github/workflows/ios-appstore.yml` is the separate, manual workflow that signs the iOS app and uploads it to App Store Connect; see [App Store Connect upload (iOS)](#app-store-connect-upload-ios).
+
 ### Optional Android release signing
 
 Create and securely back up an upload key, enable Play App Signing in Play Console, and add these **GitHub Actions secrets**. Never commit the key or passwords.
@@ -34,7 +36,62 @@ The Gradle release configuration signs the AAB only when all four values are pre
 
 - Android application ID / iOS bundle ID: `com.burakkyl.sieprep`.
 - Current app version: `1.0.0`; Android `versionCode` is in `android/app/build.gradle`. Increment the Android code for every Play upload; update the app version and both platform projects deliberately for a release.
+- The iOS build number (`CURRENT_PROJECT_VERSION`, currently `1`) must be new for every App Store Connect upload. The upload workflow picks the next one automatically unless `build_number` is set.
 - The included iOS scheme is shared so Xcode and CI use the same target.
+
+### App Store Connect upload (iOS)
+
+`.github/workflows/ios-appstore.yml` signs the iOS app and uploads it to App Store Connect (TestFlight). It runs only when started manually from the **Actions** tab, because an upload uses up a build number and cannot be undone. A successful upload puts a build in TestFlight; it does not submit the app for review.
+
+#### One-time Apple setup
+
+1. Enrol in the Apple Developer Program and note the 10-character **Team ID** (Membership page in the Developer portal).
+2. Create the app record in App Store Connect with bundle ID `com.burakkyl.sieprep`. The bundle ID cannot be changed after the first upload. Accept the latest agreements under **Business**; in-app purchases need the Paid Applications agreement plus tax and banking details.
+3. Create an App Store Connect API key under **Users and Access → Integrations → App Store Connect API**. Download the `AuthKey_<KEYID>.p8` file (it can only be downloaded once) and note the **Key ID** and **Issuer ID**.
+4. Add the values below under **Settings → Secrets and variables → Actions**. Never commit the `.p8`, the certificate or the provisioning profile.
+
+| Name | Kind | Purpose |
+| --- | --- | --- |
+| `APPLE_API_KEY_ID` | secret | App Store Connect API key ID. |
+| `APPLE_API_ISSUER_ID` | secret | App Store Connect API issuer ID. |
+| `APPLE_API_KEY_BASE64` | secret | base64 of `AuthKey_<KEYID>.p8` (`base64 -i AuthKey_<KEYID>.p8` on macOS, `base64 -w 0 AuthKey_<KEYID>.p8` on Linux). The raw `.p8` text is also accepted. |
+| `APPLE_DEVELOPMENT_TEAM` | variable | Apple Team ID. Required for automatic signing. |
+| `APPLE_CERTIFICATE_BASE64` | secret, optional | base64 of the Apple Distribution certificate exported as `.p12`. |
+| `APPLE_CERTIFICATE_PASSWORD` | secret, optional | Password of the `.p12`. Set one when exporting the certificate; the secret cannot be empty. |
+| `APPLE_PROVISIONING_PROFILE_BASE64` | secret, optional | base64 of the App Store `.mobileprovision` for `com.burakkyl.sieprep`. |
+| `REVENUECAT_IOS_API_KEY` | secret | RevenueCat public iOS SDK key. Without it the build has no working App Store in-app purchases. |
+
+#### Signing modes
+
+- **Manual signing (recommended).** Set the three optional signing secrets. The workflow imports the distribution certificate into a temporary keychain, installs the App Store provisioning profile and signs with them. The API key only needs the **App Manager** role. Use an App Store profile for the exact bundle ID; a wildcard profile is rejected.
+- **Automatic signing.** Leave the three optional secrets unset and set `APPLE_DEVELOPMENT_TEAM`. Xcode signs with Apple-managed distribution certificates and profiles through the API key, which must have the **Admin** role. The App ID must already exist in the Developer portal; creating the app record in App Store Connect registers it. Apple allows only a limited number of distribution certificates per team, so use manual signing if the team is already at the limit.
+
+#### Running the workflow
+
+Merge the workflow into the default branch first, then use **Actions → iOS App Store upload → Run workflow**. Inputs:
+
+- `marketing_version` — `CFBundleShortVersionString`. Empty uses the Xcode project value (`1.0.0`).
+- `build_number` — `CFBundleVersion`. Empty uses one above the highest build already in App Store Connect, so every run uploads a new build number. With `skip_upload` it falls back to the project value.
+- `xcode_version` — for example `26.6`. Empty uses the runner default. Apple only accepts uploads built with Xcode 26 or later (since 28 April 2026); the workflow fails early on an older Xcode.
+- `skip_upload` — signs and exports the `.ipa` without uploading it. Use it to check the signing setup.
+
+The run archives the app, exports a signed `.ipa`, uploads it with `xcodebuild` and waits for App Store Connect to finish processing. The `.ipa` and dSYMs are kept as run artifacts for 14 days. The upload sets `manageAppVersionAndBuildNumber = false`, so Xcode uploads exactly the build number in the log; if another upload took that number first, the upload fails instead of being silently renumbered.
+
+#### Apple requirements handled in the app bundle
+
+- `UIRequiredDeviceCapabilities` is `arm64`. App Store Connect rejects 64-bit-only bundles that still declare `armv7`, which is what the Capacitor template ships.
+- `ITSAppUsesNonExemptEncryption` is `false`, so uploads are not held for export-compliance questions. The app uses only standard HTTPS/TLS. Change it if the app ever adds non-exempt encryption.
+- `PrivacyInfo.xcprivacy` declares that the app itself does no tracking, collects no data and uses no required-reason APIs. Capacitor and RevenueCat ship their own manifests. This manifest does not replace the App Store privacy questionnaire, which must still describe what the SDKs collect (for example purchase history through RevenueCat).
+
+#### What the upload does not do
+
+These stay in App Store Connect:
+
+- TestFlight groups, internal/external testers and beta review.
+- The App Store version: description, keywords, screenshots (iPhone and iPad, because the app is universal), age rating, support and marketing URLs, and the Privacy Policy URL. Publish `public/privacy.html`, `public/terms.html` and `public/support.html` on a stable HTTPS site first.
+- App privacy details and the EU trader status, where applicable.
+- In-app purchase products (weekly, monthly, lifetime) and the subscription group, attached to the version before review.
+- App Review information and the final **Submit for Review**.
 
 ## Configure real in-app purchases
 
